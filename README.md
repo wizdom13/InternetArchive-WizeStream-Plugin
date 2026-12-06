@@ -1,8 +1,8 @@
 # Internet Archive for WizeStream
 
-A native **WizeStream API 2.0** plugin for public Internet Archive audio and video items. Version **1.0.1**, version code **2**. Requires **WizeStream 1.52.2 or newer** (`1052002`) and **Android 7.0 / API 24 or newer**.
+A native **WizeStream API 2.0** plugin for public Internet Archive audio and video items. Version **1.1.0**, version code **3**. Requires a WizeStream host with the native `mixed-item-kiosks` capability (version code at least `1062000`) and **Android 7.0 / API 24 or newer**.
 
-This source is prepared for review. A public repository, publisher signing key and installable signed release still need to be set up; no release is implied by the presence of these workflows.
+The existing signed 1.0.1 release remains available for older hosts. Version 1.1.0 is under review and must not be published before the required host capability is available.
 
 ## Service icon
 
@@ -29,7 +29,20 @@ package, so retain the publisher key and increment `versionCode` for published u
 
 Search treats entered words as literal text, orders matching items by download count with an identifier tie-breaker, and reads 50 items per page. It stops at Archive's documented 10,000-result limit for sorted pagination. Narrow the search to find more specific items. Search results are item playlists and show an unknown track count until the metadata is opened; the plugin does not make a metadata request for every search result.
 
-There is no home kiosk in this first version. Use WizeStream's search action after selecting Internet Archive, or open a supported Archive URL.
+## Discovery kiosks
+
+The default **Recently Added** kiosk sorts public audio, video and concert items by Archive's
+`addeddate` metadata, newest first. **Popular** sorts by downloads. **Movies**, **Audio** and
+**Live Music** browse their own media scopes, using the same deterministic identifier tie-breaker.
+Each row is an Archive item playlist, not a fabricated stream; opening it uses the existing
+track selector and metadata availability checks.
+
+Discovery and search use the [Advanced Search API](https://archive.org/help/aboutsearch.htm),
+read up to 50 rows per page and stop at its sorted 10,000-result limit. Discovery continuations
+are scoped to the original kiosk and page, reject changed queries, and carry a bounded history
+of seen identifiers to reduce repeated rows in changing feeds. No per-item metadata requests
+are made during listing. Results are global: this API does not offer a verified country-specific
+ranking. Freshness is managed by the host's visible idle kiosk refresh policy, not a plugin timer.
 
 ## Item and track identity
 
@@ -52,10 +65,10 @@ Grouping follows only documented file metadata. Similar names alone do not estab
 
 Production networking uses the downloader supplied by WizeStream. Kotlin, NewPipe extractor APIs, nanojson, jsoup and other host classes remain compile-only and are not bundled. All implementation and JVM test code is Kotlin.
 
-Use JDK 21 and the WizeStream Gradle wrapper. The validated host SDK baseline is pinned to:
+Use JDK 21 and the WizeStream Gradle wrapper. The candidate mixed-kiosk host SDK is pinned to:
 
 ```text
-wizdom13/WizeStream @ 68432a57853aa2c0ffdbe4f7c163c2fedd01c18e
+wizdom13/WizeStream @ 8e87ddb3edc65b41707bbeb9ed2d3630e3090bc2
 ```
 
 Clone/check out that host commit in a sibling `WizeStream` directory, install Android platform `android-37.0` and Build Tools `36.1.0`, and set `ANDROID_HOME`. Then:
@@ -109,7 +122,7 @@ Increase both `versionCode` and `versionName` in `src/main/resources/plugin.json
 
 In WizeStream, open **Settings → Plugins → Install from project or URL** and enter the published GitHub project URL or the signed `index.json` URL from its `repo` release. Confirm the displayed plugin version and publisher fingerprint. Alternatively, download the `.ppp` and `index.json` from the **same release** and use **Install from file**, selecting the matching index when requested.
 
-No installation link is published in this source-only stage. Ordinary CI's unsigned package is not a substitute for the signed release files.
+The existing signed package and index are published under the repository's `repo` release. Ordinary CI's unsigned package is not a substitute for the signed release files.
 
 ## API references
 

@@ -1,16 +1,17 @@
 {
   "pluginId": "org.wizestream.plugin.internetarchive",
   "name": "Internet Archive",
-  "versionCode": 2,
-  "versionName": "1.0.1",
+  "versionCode": 3,
+  "versionName": "1.1.0",
   "host": "wizestream",
   "apiVersion": "2.0",
   "icon": "icon.png",
-  "minHostVersionCode": 1052002,
+  "minHostVersionCode": 1062000,
   "minAndroidSdk": 24,
-  "requiredCapabilities": [],
+  "requiredCapabilities": [
+    "mixed-item-kiosks"
+  ],
   "author": "WizeStream contributors",
   "entryClass": "org.wizestream.plugin.internetarchive.InternetArchivePlugin",
-  "description": "Search and play public Internet Archive audio and video items with individual track selection."
+  "description": "Discover, search and play public Internet Archive audio and video items with individual track selection."
 }
-
