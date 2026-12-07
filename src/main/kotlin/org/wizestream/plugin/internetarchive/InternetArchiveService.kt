@@ -8,6 +8,11 @@ import org.schabi.newpipe.extractor.comments.CommentsExtractor
 import org.schabi.newpipe.extractor.exceptions.ContentNotSupportedException
 import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.kiosk.KioskList
+import org.schabi.newpipe.extractor.kiosk.KioskExtractor
+import org.schabi.newpipe.extractor.plugin.KioskBrowseRequest
+import org.schabi.newpipe.extractor.plugin.KioskFilterGroup
+import org.schabi.newpipe.extractor.plugin.KioskFilterOptionsPage
+import org.schabi.newpipe.extractor.plugin.KioskFilterProvider
 import org.schabi.newpipe.extractor.linkhandler.LinkHandler
 import org.schabi.newpipe.extractor.linkhandler.LinkHandlerFactory
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler
@@ -25,7 +30,17 @@ class InternetArchiveService(id: Int) : StreamingService(
     id,
     "Internet Archive",
     listOf(ServiceInfo.MediaCapability.AUDIO, ServiceInfo.MediaCapability.VIDEO)
-) {
+), KioskFilterProvider {
+    override fun describeKiosk(request: KioskBrowseRequest): List<KioskFilterGroup> = ArchiveKioskFilters.groups(request)
+
+    override fun searchKioskOptions(request: KioskBrowseRequest, groupId: String, query: String, cursor: String?): KioskFilterOptionsPage =
+        ArchiveKioskFilters.options(request, groupId, query, cursor)
+
+    override fun createFilteredKiosk(request: KioskBrowseRequest): KioskExtractor<*> {
+        val scope = ArchiveKioskFilters.scope(request)
+        return ArchiveDiscoveryExtractor(this, ArchiveDiscoveryLinks.fromId(request.kioskId), request.kioskId, scope)
+    }
+
     override fun getBaseUrl(): String = ArchiveUrls.BASE
 
     override fun getStreamLHFactory(): LinkHandlerFactory = STREAM_LINKS

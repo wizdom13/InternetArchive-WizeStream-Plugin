@@ -12,6 +12,9 @@ import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.kiosk.KioskBrowseInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
+import org.schabi.newpipe.extractor.localization.ContentCountry
+import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.plugin.KioskBrowseRequest
 
 class ArchiveDiscoveryTest {
     private val service = InternetArchiveService(1_234_567)
@@ -63,6 +66,42 @@ class ArchiveDiscoveryTest {
             assertThrows(ParsingException::class.java) { KioskBrowseInfo.getMoreItems(service, recent.pageUrl(1), page) }
         }
         assertTrue(network.requests.isEmpty())
+    }
+
+    @Test
+    fun filteredDiscoveryCombinesScopedMediaRankingAndLiteralSubjects() {
+        val request = KioskBrowseRequest(ArchiveDiscovery.RECENT.kioskId, Localization.DEFAULT, ContentCountry.DEFAULT,
+            mapOf("sort" to listOf("downloads"), "media" to listOf("movies"), "subject" to listOf("space & science")))
+        val scope = ArchiveKioskFilters.scope(request)
+        val decoded = URLDecoder.decode(scope.pageUrl(1), "UTF-8")
+        assertTrue(decoded.contains("subject:\"space & science\""))
+        assertTrue(decoded.contains("mediatype:(movies)"))
+        assertTrue(decoded.contains("sort[]=downloads desc"))
+        assertTrue(decoded.contains("AND NOT access-restricted-item:true"))
+        assertEquals(setOf("sort", "media", "subject"), service.describeKiosk(request).map { it.id }.toSet())
+        val network = FixtureDownloader(emptyMap())
+        NewPipe.init(network)
+        assertThrows(ParsingException::class.java) {
+            service.createFilteredKiosk(request).getPage(Page(ArchiveDiscovery.RECENT.pageUrl(2), "2"))
+        }
+        val outside = KioskBrowseRequest(ArchiveDiscovery.MOVIES.kioskId, Localization.DEFAULT, ContentCountry.DEFAULT,
+            mapOf("media" to listOf("audio")))
+        assertThrows(ParsingException::class.java) { service.createFilteredKiosk(outside) }
+        assertTrue(network.requests.isEmpty())
+    }
+
+    @Test
+    fun subjectOptionsAreExtractedFromBoundedUnrestrictedMatchingMetadata() {
+        val json = ArchiveSearchTest.response(3, 3)
+        val docs = (json["response"] as JsonObject)["docs"] as JsonArray
+        (docs[0] as JsonObject)["subject"] = "Science"
+        (docs[1] as JsonObject)["subject"] = "Science restricted"
+        (docs[1] as JsonObject)["access-restricted-item"] = true
+        (docs[2] as JsonObject)["subject"] = "Science film"
+        (docs[2] as JsonObject)["mediatype"] = "movies"
+        val result = ArchiveKioskFilters.parseOptions(json, 1, "fixture", setOf("audio"), "science")
+        assertEquals(listOf("Science"), result.options.map { it.id })
+        assertNull(result.nextCursor)
     }
 
     @Test

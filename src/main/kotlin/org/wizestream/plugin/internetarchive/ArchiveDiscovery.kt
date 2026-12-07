@@ -14,14 +14,33 @@ import org.schabi.newpipe.extractor.linkhandler.ListLinkHandlerFactory
 import org.schabi.newpipe.extractor.search.filter.FilterItem
 
 /** Global, fixed public media scopes. No unsupported regional ranking is advertised. */
-internal enum class ArchiveDiscovery(val kioskId: String, private val media: List<String>, private val sort: String) {
+internal enum class ArchiveDiscovery(val kioskId: String, val media: List<String>, val sort: String) {
     RECENT("Recently Added", listOf("audio", "movies", "etree"), "addeddate"),
     POPULAR("Popular", listOf("audio", "movies", "etree"), "downloads"),
     MOVIES("Movies", listOf("movies"), "addeddate"),
     AUDIO("Audio", listOf("audio", "etree"), "addeddate"),
     LIVE_MUSIC("Live Music", listOf("etree"), "addeddate");
 
-    fun pageUrl(page: Int): String = ArchiveSearch.catalogUrl("*:*", page, media, sort)
+    private val defaultScope get() = ArchiveDiscoveryScope(media, sort)
+
+    fun pageUrl(page: Int): String = defaultScope.pageUrl(page)
+    fun pageNumber(page: Page): Int = defaultScope.pageNumber(page)
+    fun parse(json: JsonObject, page: Int, serviceId: Int, seen: Set<String>): InfoItemsPage<InfoItem> =
+        defaultScope.parse(json, page, serviceId, seen)
+
+    companion object {
+        fun byId(id: String): ArchiveDiscovery = entries.firstOrNull { it.kioskId == id }
+            ?: throw ParsingException("Unknown Archive discovery kiosk")
+    }
+}
+
+/** Immutable query scope shared by first page, restoration and continuation. */
+internal class ArchiveDiscoveryScope(
+    val media: List<String>,
+    val sort: String,
+    val text: String = "*:*"
+) {
+    fun pageUrl(page: Int): String = ArchiveSearch.catalogUrl(text, page, media, sort)
 
     fun pageNumber(page: Page): Int {
         val number = page.id?.toIntOrNull()
@@ -40,8 +59,6 @@ internal enum class ArchiveDiscovery(val kioskId: String, private val media: Lis
 
     companion object {
         private const val MAX_SEEN_IDS = 2048
-        fun byId(id: String): ArchiveDiscovery = entries.firstOrNull { it.kioskId == id }
-            ?: throw ParsingException("Unknown Archive discovery kiosk")
     }
 }
 
@@ -58,7 +75,8 @@ internal object ArchiveDiscoveryLinks : ListLinkHandlerFactory() {
 internal class ArchiveDiscoveryExtractor(
     service: StreamingService,
     handler: ListLinkHandler,
-    kioskId: String
+    kioskId: String,
+    private val scope: ArchiveDiscoveryScope = ArchiveDiscovery.byId(kioskId).let { ArchiveDiscoveryScope(it.media, it.sort) }
 ) : KioskExtractor<InfoItem>(service, handler, kioskId) {
     private val feed = ArchiveDiscovery.byId(kioskId)
     private lateinit var initial: InfoItemsPage<InfoItem>
@@ -66,7 +84,7 @@ internal class ArchiveDiscoveryExtractor(
     override fun getName(): String = feed.kioskId
 
     override fun onFetchPage(downloader: Downloader) {
-        initial = feed.parse(ArchiveApi.get(feed.pageUrl(1), downloader, requireExactQuery = true), 1, serviceId, emptySet())
+        initial = scope.parse(ArchiveApi.get(scope.pageUrl(1), downloader, requireExactQuery = true), 1, serviceId, emptySet())
     }
 
     override fun getInitialPage(): InfoItemsPage<InfoItem> {
@@ -75,8 +93,8 @@ internal class ArchiveDiscoveryExtractor(
     }
 
     override fun getPage(page: Page): InfoItemsPage<InfoItem> {
-        val number = feed.pageNumber(page)
-        return feed.parse(
+        val number = scope.pageNumber(page)
+        return scope.parse(
             ArchiveApi.get(page.url, downloader, requireExactQuery = true),
             number,
             serviceId,

@@ -2,7 +2,7 @@ name: Internet Archive plugin CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, internet-archive-discovery-kiosks]
   push:
     branches: [main]
   workflow_dispatch:
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  WIZESTREAM_HOST_COMMIT: 8e87ddb3edc65b41707bbeb9ed2d3630e3090bc2
+  WIZESTREAM_HOST_COMMIT: a805da767e2fc90cdc40d1ac1a7d23cf78a08a74
 
 jobs:
   build-and-test:
