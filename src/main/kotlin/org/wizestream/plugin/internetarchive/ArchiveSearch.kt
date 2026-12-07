@@ -25,14 +25,15 @@ internal object ArchiveSearch {
     }
 
     /** All media and sort arguments are fixed by our search/discovery implementations. */
-    internal fun catalogUrl(text: String, page: Int, media: List<String>, sort: String): String {
+    internal fun catalogUrl(text: String, page: Int, media: List<String>, sort: String, subjectsOnly: Boolean = false): String {
         if (page !in 1..MAX_RESULTS / PAGE_SIZE ||
             media.isEmpty() || media.any { it !in ArchiveItem.MEDIA_TYPES } ||
             sort !in setOf("downloads", "addeddate")
         ) throw ParsingException("Invalid Archive catalog scope")
         val query = "($text) AND mediatype:(${media.joinToString(" OR ")}) AND NOT access-restricted-item:true"
         val parameters = mutableListOf("q" to query, "output" to "json", "rows" to PAGE_SIZE.toString(), "page" to page.toString())
-        parameters += fields.map { "fl[]" to it }
+        val projection = if (subjectsOnly) listOf("identifier", "mediatype", "access-restricted-item", "subject") else fields
+        parameters += projection.map { "fl[]" to it }
         parameters += listOf("sort[]" to "$sort desc", "sort[]" to "identifier asc")
         return "${ArchiveUrls.BASE}/advancedsearch.php?" + parameters.joinToString("&") {
             "${ArchiveUrls.encode(it.first)}=${ArchiveUrls.encode(it.second)}"

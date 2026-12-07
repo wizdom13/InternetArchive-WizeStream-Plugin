@@ -1,6 +1,6 @@
 # Internet Archive for WizeStream
 
-A native **WizeStream API 2.0** plugin for public Internet Archive audio and video items. Version **1.1.0**, version code **3**. Requires a WizeStream host with the native `mixed-item-kiosks` capability (version code at least `1062000`) and **Android 7.0 / API 24 or newer**.
+A native **WizeStream API 2.0** plugin for public Internet Archive audio and video items. Version **1.2.0**, version code **4**. Requires a WizeStream host with the native `mixed-item-kiosks` and `kiosk-filters` capabilities (version code at least `1063000`) and **Android 7.0 / API 24 or newer**.
 
 The existing signed 1.0.1 release remains available for older hosts. Version 1.1.0 is under review and must not be published before the required host capability is available.
 
@@ -135,3 +135,7 @@ The existing signed package and index are published under the repository's `repo
 ## License
 
 GPL-3.0-or-later. Packaging infrastructure derives from the WizeStream plugin template, which credits the PipePipe plugin template in its source headers. Internet Archive is an independent service; this plugin is an unofficial integration and does not redistribute Archive media.
+
+### Native discovery filters (1.2.0 candidate)
+
+Each kiosk retains its original public audio/video scope. Ranking may be changed to recently added or most downloaded; broad kiosks allow selecting media types. The searchable Subjects group reads bounded actual metadata from Advanced Search, and selected subjects are escaped as literal field queries, combined with the existing public media and access restrictions. Pagination remains bound to the exact selected query. Subject options are samples from matching catalog pages, not an exhaustive facet index. The provider is global and does not invent regional rankings. CI uses candidate host commit `a805da767e2fc90cdc40d1ac1a7d23cf78a08a74`. Keep this stacked PR unpublished until the underlying discovery and host filter capabilities pass acceptance.

@@ -1,15 +1,16 @@
 {
   "pluginId": "org.wizestream.plugin.internetarchive",
   "name": "Internet Archive",
-  "versionCode": 3,
-  "versionName": "1.1.0",
+  "versionCode": 4,
+  "versionName": "1.2.0",
   "host": "wizestream",
   "apiVersion": "2.0",
   "icon": "icon.png",
-  "minHostVersionCode": 1062000,
+  "minHostVersionCode": 1063000,
   "minAndroidSdk": 24,
   "requiredCapabilities": [
-    "mixed-item-kiosks"
+    "mixed-item-kiosks",
+    "kiosk-filters"
   ],
   "author": "WizeStream contributors",
   "entryClass": "org.wizestream.plugin.internetarchive.InternetArchivePlugin",
