@@ -21,10 +21,19 @@ internal object ArchiveSearch {
         // Search text is literal: user-provided query syntax cannot remove the media/access scope.
         val terms = search.trim().split(Regex("\\s+")).filter(String::isNotEmpty)
         val text = terms.joinToString(" AND ") { "\"${it.replace("\\", "\\\\").replace("\"", "\\\"")}\"" }.ifBlank { "*:*" }
-        val query = "($text) AND mediatype:(audio OR movies OR etree) AND NOT access-restricted-item:true"
+        return catalogUrl(text, page, listOf("audio", "movies", "etree"), "downloads")
+    }
+
+    /** All media and sort arguments are fixed by our search/discovery implementations. */
+    internal fun catalogUrl(text: String, page: Int, media: List<String>, sort: String): String {
+        if (page !in 1..MAX_RESULTS / PAGE_SIZE ||
+            media.isEmpty() || media.any { it !in ArchiveItem.MEDIA_TYPES } ||
+            sort !in setOf("downloads", "addeddate")
+        ) throw ParsingException("Invalid Archive catalog scope")
+        val query = "($text) AND mediatype:(${media.joinToString(" OR ")}) AND NOT access-restricted-item:true"
         val parameters = mutableListOf("q" to query, "output" to "json", "rows" to PAGE_SIZE.toString(), "page" to page.toString())
         parameters += fields.map { "fl[]" to it }
-        parameters += listOf("sort[]" to "downloads desc", "sort[]" to "identifier asc")
+        parameters += listOf("sort[]" to "$sort desc", "sort[]" to "identifier asc")
         return "${ArchiveUrls.BASE}/advancedsearch.php?" + parameters.joinToString("&") {
             "${ArchiveUrls.encode(it.first)}=${ArchiveUrls.encode(it.second)}"
         }
@@ -38,7 +47,20 @@ internal object ArchiveSearch {
         return number
     }
 
-    fun parse(json: JsonObject, search: String, page: Int, serviceId: Int): InfoItemsPage<InfoItem> {
+    fun parse(json: JsonObject, search: String, page: Int, serviceId: Int): InfoItemsPage<InfoItem> =
+        parseCatalog(json, page, serviceId, ArchiveItem.MEDIA_TYPES.toSet(), emptySet()) { next, _ ->
+            Page(pageUrl(search, next), next.toString())
+        }
+
+    internal fun parseCatalog(
+        json: JsonObject,
+        page: Int,
+        serviceId: Int,
+        media: Set<String>,
+        previousIds: Set<String>,
+        continuation: (Int, List<String>) -> Page
+    ): InfoItemsPage<InfoItem> {
+        if (page !in 1..MAX_RESULTS / PAGE_SIZE) throw ParsingException("Invalid Archive page")
         val header = json["responseHeader"] as? JsonObject
         if (header != null && ArchiveText.number(header["status"], 0) != 0L) {
             throw ParsingException("Internet Archive search could not process this query")
@@ -54,11 +76,11 @@ internal object ArchiveSearch {
             throw ParsingException("Internet Archive search returned an invalid page position")
         }
         val collector = MultiInfoItemsCollector(serviceId)
-        val seen = mutableSetOf<String>()
+        val seen = previousIds.toMutableSet()
         docs.filterIsInstance<JsonObject>().forEach { doc ->
             val identifier = ArchiveText.value(doc["identifier"])
             if (!ArchiveUrls.validIdentifier(identifier) || !seen.add(identifier) || ArchiveItem.restricted(doc) ||
-                ArchiveText.value(doc["mediatype"]) !in ArchiveItem.MEDIA_TYPES
+                ArchiveText.value(doc["mediatype"]) !in media
             ) return@forEach
             collector.commit(object : PlaylistInfoItemExtractor {
                 override fun getName(): String = ArchiveText.plain(doc["title"]).ifBlank { identifier }
@@ -73,7 +95,7 @@ internal object ArchiveSearch {
         // Do not request beyond the provider's 10,000-result sorted pagination window.
         // Short/empty pages are terminal even if a stale numFound claims more matches.
         val next = if (docs.size == PAGE_SIZE && start + docs.size < minOf(total, MAX_RESULTS.toLong())) {
-            Page(pageUrl(search, page + 1), (page + 1).toString())
+            continuation(page + 1, seen.toList())
         } else null
         return InfoItemsPage(collector, next)
     }

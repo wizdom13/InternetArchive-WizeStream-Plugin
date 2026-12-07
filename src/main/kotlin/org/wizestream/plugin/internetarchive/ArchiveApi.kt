@@ -14,7 +14,7 @@ internal object ArchiveApi {
     fun item(identifier: String, downloader: Downloader): ArchiveItem =
         ArchiveItem.parse(identifier, get(ArchiveUrls.metadataUrl(identifier), downloader))
 
-    fun get(url: String, downloader: Downloader): JsonObject {
+    fun get(url: String, downloader: Downloader, requireExactQuery: Boolean = false): JsonObject {
         val requested = ArchiveUrls.trustedUri(url)
         val response = downloader.get(url, mapOf("Accept" to listOf("application/json")))
         when (response.responseCode()) {
@@ -27,7 +27,9 @@ internal object ArchiveApi {
         }
         val latest = response.latestUrl().takeUnless { it.isNullOrBlank() } ?: url
         val redirected = ArchiveUrls.trustedUri(latest)
-        if (redirected.path != requested.path || redirected.scheme != "https") {
+        if (redirected.path != requested.path || redirected.scheme != "https" ||
+            requireExactQuery && redirected.rawQuery != requested.rawQuery
+        ) {
             throw ParsingException("Internet Archive redirected the request away from its public API")
         }
         val body = response.responseBody()

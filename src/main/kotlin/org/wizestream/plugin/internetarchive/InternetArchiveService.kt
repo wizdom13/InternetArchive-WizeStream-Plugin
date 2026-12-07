@@ -43,7 +43,16 @@ class InternetArchiveService(id: Int) : StreamingService(
     override fun getCommentsLHFactory(): ListLinkHandlerFactory? = null
     override fun getSuggestionExtractor(): SuggestionExtractor? = null
     override fun getSubscriptionExtractor(): SubscriptionExtractor? = null
-    override fun getKioskList(): KioskList = KioskList(this)
+    override fun getKioskList(): KioskList = KioskList(this).apply {
+        for (feed in ArchiveDiscovery.entries) {
+            addKioskEntry(
+                { owner, url, id -> ArchiveDiscoveryExtractor(owner, ArchiveDiscoveryLinks.fromUrl(url), id) },
+                ArchiveDiscoveryLinks,
+                feed.kioskId
+            )
+        }
+        setDefaultKiosk(ArchiveDiscovery.RECENT.kioskId)
+    }
     override fun getChannelExtractor(linkHandler: ListLinkHandler): ChannelExtractor =
         throw ContentNotSupportedException("Internet Archive collection and creator browsing is not supported")
     override fun getChannelTabExtractor(linkHandler: ListLinkHandler): ChannelTabExtractor =

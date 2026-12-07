@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 env:
-  WIZESTREAM_HOST_COMMIT: 68432a57853aa2c0ffdbe4f7c163c2fedd01c18e
+  WIZESTREAM_HOST_COMMIT: 8e87ddb3edc65b41707bbeb9ed2d3630e3090bc2
   RELEASE_SHA: ${{ github.sha }}
 
 jobs:
