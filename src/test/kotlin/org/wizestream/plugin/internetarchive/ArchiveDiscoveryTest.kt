@@ -12,6 +12,9 @@ import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.kiosk.KioskBrowseInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
+import org.schabi.newpipe.extractor.plugin.KioskBrowseRequest
+import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.localization.ContentCountry
 
 class ArchiveDiscoveryTest {
     private val service = InternetArchiveService(1_234_567)
@@ -61,6 +64,33 @@ class ArchiveDiscoveryTest {
             Page(recent.pageUrl(2), "2", List(2049) { "item-$it" }, null, null)
         )) {
             assertThrows(ParsingException::class.java) { KioskBrowseInfo.getMoreItems(service, recent.pageUrl(1), page) }
+        }
+        assertTrue(network.requests.isEmpty())
+    }
+
+    @Test
+    fun nativeFiltersNarrowScopeAndBindContinuationToSelections() {
+        fun request(kiosk: String, selections: Map<String, List<String>>) =
+            KioskBrowseRequest(kiosk, Localization("en", "US"), ContentCountry("US"), selections)
+        val recent = ArchiveDiscovery.RECENT
+        val selected = request(recent.kioskId, mapOf("sort" to listOf("downloads"), "media" to listOf("movies")))
+        val scope = recent.scope(selected)
+        val query = URLDecoder.decode(scope.pageUrl(1), "UTF-8")
+        assertTrue(query.contains("mediatype:(movies)"))
+        assertTrue(query.contains("sort[]=downloads desc"))
+        assertTrue(query.contains("AND NOT access-restricted-item:true"))
+        assertEquals(listOf("sort", "media"), service.describeKiosk(selected).map { it.id })
+        val network = FixtureDownloader(emptyMap())
+        NewPipe.init(network)
+        val extractor = service.createFilteredKiosk(selected)
+        assertEquals(recent.kioskId, extractor.id)
+        assertEquals(service.serviceId, extractor.serviceId)
+        assertThrows(ParsingException::class.java) { extractor.getPage(Page(recent.pageUrl(2), "2")) }
+        assertThrows(IllegalArgumentException::class.java) {
+            service.createFilteredKiosk(request(ArchiveDiscovery.MOVIES.kioskId, mapOf("media" to listOf("audio"))))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            service.createFilteredKiosk(request(recent.kioskId, mapOf("sort" to listOf("invalid"))))
         }
         assertTrue(network.requests.isEmpty())
     }

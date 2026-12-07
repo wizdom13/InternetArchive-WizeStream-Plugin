@@ -8,6 +8,11 @@ import org.schabi.newpipe.extractor.comments.CommentsExtractor
 import org.schabi.newpipe.extractor.exceptions.ContentNotSupportedException
 import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.kiosk.KioskList
+import org.schabi.newpipe.extractor.kiosk.KioskExtractor
+import org.schabi.newpipe.extractor.plugin.KioskBrowseRequest
+import org.schabi.newpipe.extractor.plugin.KioskFilterProvider
+import org.schabi.newpipe.extractor.plugin.KioskFilterGroup
+import org.schabi.newpipe.extractor.plugin.KioskFilterOptionsPage
 import org.schabi.newpipe.extractor.linkhandler.LinkHandler
 import org.schabi.newpipe.extractor.linkhandler.LinkHandlerFactory
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler
@@ -25,7 +30,18 @@ class InternetArchiveService(id: Int) : StreamingService(
     id,
     "Internet Archive",
     listOf(ServiceInfo.MediaCapability.AUDIO, ServiceInfo.MediaCapability.VIDEO)
-) {
+), KioskFilterProvider {
+    override fun describeKiosk(request: KioskBrowseRequest): List<KioskFilterGroup> =
+        ArchiveDiscovery.byId(request.kioskId).groups(request)
+
+    override fun searchKioskOptions(request: KioskBrowseRequest, groupId: String, query: String, cursor: String?): KioskFilterOptionsPage =
+        throw IllegalArgumentException("Internet Archive discovery options are static")
+
+    override fun createFilteredKiosk(request: KioskBrowseRequest): KioskExtractor<*> {
+        val feed = ArchiveDiscovery.byId(request.kioskId)
+        return ArchiveDiscoveryExtractor(this, ArchiveDiscoveryLinks.fromId(request.kioskId), request.kioskId, feed.scope(request))
+    }
+
     override fun getBaseUrl(): String = ArchiveUrls.BASE
 
     override fun getStreamLHFactory(): LinkHandlerFactory = STREAM_LINKS
