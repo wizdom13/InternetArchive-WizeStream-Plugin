@@ -35,6 +35,7 @@ internal class ArchiveStreamExtractor(service: StreamingService, linkHandler: Li
     override fun getTextualUploadDate(): String? = item.date
     override fun getUploadDate(): DateWrapper? = ArchiveText.date(item.date)
     override fun getLicence(): String = item.license
+    override fun getTags(): List<String> = item.subjects
     override fun isSupportComments(): Boolean = false
     override fun isSupportBulletComments(): Boolean = false
     override fun isSupportRelatedItems(): Boolean = item.tracks.size > 1

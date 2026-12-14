@@ -19,7 +19,8 @@ internal data class ArchiveItem(
     val description: String,
     val date: String?,
     val license: String,
-    val tracks: List<ArchiveTrack>
+    val tracks: List<ArchiveTrack>,
+    val subjects: List<String> = emptyList()
 ) {
     val url: String get() = ArchiveUrls.itemUrl(identifier)
     val thumbnail: String get() = ArchiveUrls.thumbnailUrl(identifier)
@@ -69,7 +70,8 @@ internal data class ArchiveItem(
                 ArchiveText.plain(metadata["description"]),
                 ArchiveText.value(metadata["publicdate"]).ifBlank { ArchiveText.value(metadata["addeddate"]) }.ifBlank { null },
                 ArchiveText.value(metadata["licenseurl"]),
-                tracks
+                tracks,
+                ArchiveText.subjects(metadata["subject"])
             )
         }
     }
@@ -81,6 +83,16 @@ internal object ArchiveText {
         is Number -> value.toString()
         is List<*> -> value.map(::value).filter(String::isNotBlank).joinToString("; ")
         else -> ""
+    }
+
+    fun subjects(value: Any?): List<String> {
+        val entries = when (value) {
+            is String -> listOf(value)
+            is List<*> -> value.take(200).filterIsInstance<String>()
+            else -> emptyList()
+        }
+        return entries.filter { it.isNotBlank() && it.length <= 128 && it == it.trim() && it.none(Char::isISOControl) }
+            .distinct().take(100)
     }
 
     fun plain(value: Any?): String = Jsoup.parse(value(value)).text()

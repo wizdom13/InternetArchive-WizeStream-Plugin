@@ -13,6 +13,7 @@ import org.schabi.newpipe.extractor.plugin.KioskBrowseRequest
 import org.schabi.newpipe.extractor.plugin.KioskFilterGroup
 import org.schabi.newpipe.extractor.plugin.KioskFilterOptionsPage
 import org.schabi.newpipe.extractor.plugin.KioskFilterProvider
+import org.schabi.newpipe.extractor.plugin.TagCatalogProvider
 import org.schabi.newpipe.extractor.linkhandler.LinkHandler
 import org.schabi.newpipe.extractor.linkhandler.LinkHandlerFactory
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler
@@ -30,7 +31,7 @@ class InternetArchiveService(id: Int) : StreamingService(
     id,
     "Internet Archive",
     listOf(ServiceInfo.MediaCapability.AUDIO, ServiceInfo.MediaCapability.VIDEO)
-), KioskFilterProvider {
+), KioskFilterProvider, TagCatalogProvider by ArchiveTagCatalog(id) {
     override fun describeKiosk(request: KioskBrowseRequest): List<KioskFilterGroup> = ArchiveKioskFilters.groups(request)
 
     override fun searchKioskOptions(request: KioskBrowseRequest, groupId: String, query: String, cursor: String?): KioskFilterOptionsPage =
