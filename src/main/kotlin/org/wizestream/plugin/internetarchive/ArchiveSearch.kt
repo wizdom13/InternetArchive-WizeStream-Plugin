@@ -25,14 +25,14 @@ internal object ArchiveSearch {
     }
 
     /** All media and sort arguments are fixed by our search/discovery implementations. */
-    internal fun catalogUrl(text: String, page: Int, media: List<String>, sort: String, subjectsOnly: Boolean = false): String {
-        if (page !in 1..MAX_RESULTS / PAGE_SIZE ||
+    internal fun catalogUrl(text: String, page: Int, media: List<String>, sort: String, subjectsOnly: Boolean = false, rows: Int = PAGE_SIZE, includeSubjects: Boolean = false): String {
+        if (rows !in 1..100 || page !in 1..MAX_RESULTS / rows ||
             media.isEmpty() || media.any { it !in ArchiveItem.MEDIA_TYPES } ||
             sort !in setOf("downloads", "addeddate")
         ) throw ParsingException("Invalid Archive catalog scope")
         val query = "($text) AND mediatype:(${media.joinToString(" OR ")}) AND NOT access-restricted-item:true"
-        val parameters = mutableListOf("q" to query, "output" to "json", "rows" to PAGE_SIZE.toString(), "page" to page.toString())
-        val projection = if (subjectsOnly) listOf("identifier", "mediatype", "access-restricted-item", "subject") else fields
+        val parameters = mutableListOf("q" to query, "output" to "json", "rows" to rows.toString(), "page" to page.toString())
+        val projection = if (subjectsOnly) listOf("identifier", "mediatype", "access-restricted-item", "subject") else if (includeSubjects) fields + "subject" else fields
         parameters += projection.map { "fl[]" to it }
         parameters += listOf("sort[]" to "$sort desc", "sort[]" to "identifier asc")
         return "${ArchiveUrls.BASE}/advancedsearch.php?" + parameters.joinToString("&") {
@@ -59,9 +59,11 @@ internal object ArchiveSearch {
         serviceId: Int,
         media: Set<String>,
         previousIds: Set<String>,
+        rows: Int = PAGE_SIZE,
+        accept: (JsonObject) -> Boolean = { true },
         continuation: (Int, List<String>) -> Page
     ): InfoItemsPage<InfoItem> {
-        if (page !in 1..MAX_RESULTS / PAGE_SIZE) throw ParsingException("Invalid Archive page")
+        if (rows !in 1..100 || page !in 1..MAX_RESULTS / rows) throw ParsingException("Invalid Archive page")
         val header = json["responseHeader"] as? JsonObject
         if (header != null && ArchiveText.number(header["status"], 0) != 0L) {
             throw ParsingException("Internet Archive search could not process this query")
@@ -70,10 +72,10 @@ internal object ArchiveSearch {
             ?: throw ParsingException("Internet Archive search returned no response")
         val start = ArchiveText.number(response["start"])
         val total = ArchiveText.number(response["numFound"])
-        val expected = (page - 1) * PAGE_SIZE
+        val expected = (page - 1) * rows
         val docs = response["docs"] as? List<*>
             ?: throw ParsingException("Internet Archive search returned no result list")
-        if (start != expected.toLong() || total < 0 || docs.size > PAGE_SIZE) {
+        if (start != expected.toLong() || total < 0 || docs.size > rows) {
             throw ParsingException("Internet Archive search returned an invalid page position")
         }
         val collector = MultiInfoItemsCollector(serviceId)
@@ -81,7 +83,7 @@ internal object ArchiveSearch {
         docs.filterIsInstance<JsonObject>().forEach { doc ->
             val identifier = ArchiveText.value(doc["identifier"])
             if (!ArchiveUrls.validIdentifier(identifier) || !seen.add(identifier) || ArchiveItem.restricted(doc) ||
-                ArchiveText.value(doc["mediatype"]) !in media
+                ArchiveText.value(doc["mediatype"]) !in media || !accept(doc)
             ) return@forEach
             collector.commit(object : PlaylistInfoItemExtractor {
                 override fun getName(): String = ArchiveText.plain(doc["title"]).ifBlank { identifier }
@@ -95,7 +97,7 @@ internal object ArchiveSearch {
         }
         // Do not request beyond the provider's 10,000-result sorted pagination window.
         // Short/empty pages are terminal even if a stale numFound claims more matches.
-        val next = if (docs.size == PAGE_SIZE && start + docs.size < minOf(total, MAX_RESULTS.toLong())) {
+        val next = if (docs.size == rows && page < MAX_RESULTS / rows && start + docs.size < minOf(total, MAX_RESULTS.toLong())) {
             continuation(page + 1, seen.toList())
         } else null
         return InfoItemsPage(collector, next)

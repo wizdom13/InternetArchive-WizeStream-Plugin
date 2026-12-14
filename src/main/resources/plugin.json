@@ -10,7 +10,8 @@
   "minAndroidSdk": 24,
   "requiredCapabilities": [
     "mixed-item-kiosks",
-    "kiosk-filters"
+    "kiosk-filters",
+    "tag-catalog"
   ],
   "author": "WizeStream contributors",
   "entryClass": "org.wizestream.plugin.internetarchive.InternetArchivePlugin",
