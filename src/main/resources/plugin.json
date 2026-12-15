@@ -1,8 +1,8 @@
 {
   "pluginId": "org.wizestream.plugin.internetarchive",
   "name": "Internet Archive",
-  "versionCode": 4,
-  "versionName": "1.2.0",
+  "versionCode": 5,
+  "versionName": "1.3.0",
   "host": "wizestream",
   "apiVersion": "2.0",
   "icon": "icon.png",
